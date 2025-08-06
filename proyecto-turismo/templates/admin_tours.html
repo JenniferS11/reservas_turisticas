@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administración de Tours - Viajes Y Turismo Uzathama</title>
+    <link rel="shortcut icon" href="../static/img/logo.png" type="image/x-icon">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+  
+</head>
+<body>
+    <!-- Barra de navegación -->
+  <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
+    <div class="container d-flex justify-content-between align-items-center">
+        <!-- Logo -->
+        <img src="../static/img/logo.png" alt="Logo" class="logo-img" />
+
+        <!-- Contenedor derecho -->
+        <div class="d-flex align-items-center ms-auto">
+            <span class="me-3 text-dark">
+                Bienvenido, {{ session.nombre_completo or session.username }}
+            </span>
+            <a href="{{ url_for('logout') }}" class="btn btn-primary btn-sm me-2">
+                Cerrar Sesión
+            </a>
+            <a href="/" class="btn btn-outline-primary btn-sm">
+                ← Volver al Sitio
+            </a>
+        </div>
+    </div>
+</nav>
+    
+    <div class="admin-container">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="text-white">Administración de Tours</h1>
+            <div>
+                <a href="/admin" class="btn btn-primary me-2">← Panel Principal</a>
+                <button id="actualizarBtn" class="btn btn-primary">Actualizar Lista</button>
+            </div>
+        </div>
+        
+        <!-- Formulario para agregar nuevo tour -->
+        <div class="form-tour">
+            <h3>Agregar Nuevo Tour</h3>
+<!-- ...código existente... -->
+<form id="formTour" enctype="multipart/form-data">
+    <div class="row">
+        <div class="col-md-6">
+            <div class="mb-3">
+                <label for="titulo" class="form-label">Título del Tour</label>
+                <input type="text" class="form-control" id="titulo" name="titulo" required>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="mb-3">
+                <label for="precio" class="form-label">Precio</label>
+                <input type="number" class="form-control" id="precio" name="precio" step="0.01" required>
+            </div>
+        </div>
+    </div>
+    <div class="mb-3">
+        <label for="descripcion" class="form-label">Descripción</label>
+        <textarea class="form-control" id="descripcion" name="descripcion" rows="3" required></textarea>
+    </div>
+    <div class="mb-3">
+        <label for="imagen" class="form-label">Imagen</label>
+        <input type="file" class="form-control" id="imagen" name="imagen" accept="image/*" required>
+    </div>
+    <button type="submit" class="btn-admin">Agregar Tour</button>
+</form>
+        </div>
+        
+        <div class="d-flex justify-content-between align-items-center mb-3" >
+            <h3 class="text-white">Listado de Tours</h3>
+        </div>
+        
+        <div id="loading" class="text-center" style="display: none;">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Cargando...</span>
+            </div>
+        </div>
+        
+        <div id="toursContainer">
+            <!-- Los tours se cargarán aquí dinámicamente -->
+        </div>
+        
+        <div id="noTours" class="text-center" style="display: none;">
+            <p>No hay tours registrados.</p>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            cargarTours();
+            
+            document.getElementById('actualizarBtn').addEventListener('click', cargarTours);
+            document.getElementById('formTour').addEventListener('submit', agregarTour);
+        });
+        
+        function agregarTour(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            
+            fetch('/agregar_tour', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    e.target.reset();
+                    cargarTours();
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error al agregar el tour');
+            });
+        }
+        
+        function cargarTours() {
+            const loading = document.getElementById('loading');
+            const container = document.getElementById('toursContainer');
+            const noTours = document.getElementById('noTours');
+            
+            loading.style.display = 'block';
+            container.innerHTML = '';
+            noTours.style.display = 'none';
+            
+            fetch('/consultar_tours')
+                .then(response => response.json())
+                .then(data => {
+                    loading.style.display = 'none';
+                    
+                    if (data.success && data.tours.length > 0) {
+                        mostrarTours(data.tours);
+                    } else {
+                        noTours.style.display = 'block';
+                    }
+                })
+                .catch(error => {
+                    loading.style.display = 'none';
+                    console.error('Error:', error);
+                    alert('Error al cargar los tours');
+                });
+        }
+        
+        function mostrarTours(tours) {
+            const container = document.getElementById('toursContainer');
+            
+            tours.forEach(tour => {
+                const tourDiv = document.createElement('div');
+                tourDiv.className = 'tour-card';
+                
+                const fechaCreacion = new Date(tour.fecha_creacion).toLocaleString('es-ES');
+                
+                tourDiv.innerHTML = `
+                    <div class="row">
+                        <div class="col-md-8">
+                            <h5><strong>${tour.titulo}</strong></h5>
+                            <p><strong>Descripción:</strong> ${tour.descripcion || 'Sin descripción'}</p>
+                            <p><strong>Precio:</strong> $${parseFloat(tour.precio).toLocaleString('es-ES')}</p>
+                            <p><strong>Estado:</strong> ${tour.estado}</p>
+                            <p><strong>Fecha de creación:</strong> ${fechaCreacion}</p>
+${tour.imagen ? `<img src="${tour.imagen}" alt="Imagen del Tour" class="img-fluid rounded mb-2" style="max-height: 200px;">` : ''}
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <div>
+                                <button class="btn-admin" onclick="cambiarEstadoTour(${tour.id}, '${tour.estado === 'activo' ? 'inactivo' : 'activo'}')">
+                                    ${tour.estado === 'activo' ? 'Desactivar' : 'Activar'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                container.appendChild(tourDiv);
+            });
+        }
+        
+        function cambiarEstadoTour(id, nuevoEstado) {
+            if (confirm(`¿Está seguro de ${nuevoEstado === 'activo' ? 'activar' : 'desactivar'} este tour?`)) {
+                const formData = new FormData();
+                formData.append('id', id);
+                formData.append('estado', nuevoEstado);
+                
+                fetch('/actualizar_tour', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert(data.message);
+                        cargarTours();
+                    } else {
+                        alert('Error: ' + data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('Error al actualizar el tour');
+                });
+            }
+        }
+    </script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
